@@ -4,6 +4,7 @@ import com.ticket.system.dto.ManualClassificationRequest;
 import com.ticket.system.entity.Ticket;
 import com.ticket.system.repository.TicketRepository;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -65,16 +66,39 @@ class TicketManualReviewRollbackIntegrationTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    private Long createdTicketId;
+
+    @AfterEach
+    void cleanupCreatedFixture() {
+        if (createdTicketId == null) {
+            return;
+        }
+        Long ticketId = createdTicketId;
+        createdTicketId = null;
+
+        jdbcTemplate.update("DELETE FROM ticket_status_history WHERE ticket_id = ?", ticketId);
+        jdbcTemplate.update("DELETE FROM ticket_history WHERE ticket_id = ?", ticketId);
+        jdbcTemplate.update("DELETE FROM tickets WHERE id = ?", ticketId);
+
+        Integer remainingTickets = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM tickets WHERE id = ?",
+                Integer.class,
+                ticketId
+        );
+        assertEquals(0, remainingTickets,
+                "Synthetic fixture must not remain in test database after cleanup");
+    }
+
     @Test
     void manualReviewRollsBackTicketAndHistoryAfterFlush() throws Exception {
         assertDatabaseTargetAndEnginesBeforeWriting();
 
         Ticket fixture = newSyntheticPendingReviewTicket();
         Ticket savedFixture = ticketRepository.saveAndFlush(fixture);
-        assertNotNull(savedFixture.getId());
-        assertNotEquals(1L, savedFixture.getId(), "Fixture must not use Ticket ID 1");
-
         Long ticketId = savedFixture.getId();
+        assertNotNull(ticketId);
+        createdTicketId = ticketId;
+        assertNotEquals(1L, ticketId, "Fixture must not use Ticket ID 1");
         String ticketCode = savedFixture.getTicketCode();
         double originalMatchScore = savedFixture.getMatchScore();
 
