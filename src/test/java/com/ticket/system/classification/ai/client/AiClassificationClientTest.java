@@ -15,6 +15,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -106,6 +107,28 @@ class AiClassificationClientTest {
                 () -> fixture.client().classify(REQUEST)
         );
         fixture.server().verify();
+    }
+
+    @ParameterizedTest
+    @MethodSource("jacksonParseFailureResponses")
+    void preservesJacksonExceptionCauseWhenResponseParsingFails(String responseJson) {
+        Fixture fixture = fixture();
+        respondOk(fixture.server(), responseJson);
+
+        AiServiceInvalidResponseException exception = assertThrows(
+                AiServiceInvalidResponseException.class,
+                () -> fixture.client().classify(REQUEST)
+        );
+        assertInstanceOf(JacksonException.class, exception.getCause());
+        fixture.server().verify();
+    }
+
+    static Stream<String> jacksonParseFailureResponses() {
+        return Stream.of(
+                "not-json",
+                responseJson("request-123", "PAYMENT", 0.8, "model", false, "reason")
+                        .replace("}", ",\"unexpected\":true}")
+        );
     }
 
     static Stream<String> invalidResponses() {

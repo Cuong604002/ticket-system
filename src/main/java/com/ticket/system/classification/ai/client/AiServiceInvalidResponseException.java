@@ -6,4 +6,7 @@ public class AiServiceInvalidResponseException extends AiServiceException {
         super(message);
     }
 
+    public AiServiceInvalidResponseException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

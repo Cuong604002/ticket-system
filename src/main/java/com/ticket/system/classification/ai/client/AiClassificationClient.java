@@ -87,7 +87,7 @@ public class AiClassificationClient {
                     .readValue(responseBody);
         } catch (JacksonException exception) {
             throw new AiServiceInvalidResponseException(
-                    "AI Service returned an invalid response body."
+                    "AI Service returned an invalid response body.", exception
             );
         }
 

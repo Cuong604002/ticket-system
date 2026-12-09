@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -119,10 +120,11 @@ class AiClassificationClientHttpIntegrationTest {
     void mapsInvalidJsonResponseToInvalidResponseException() {
         server.enqueue(jsonResponse(200, "{not-valid-json"));
         try (ClientFixture fixture = clientFixture("35s")) {
-            assertThrows(
+            AiServiceInvalidResponseException exception = assertThrows(
                     AiServiceInvalidResponseException.class,
                     () -> fixture.client().classify(request())
             );
+            assertInstanceOf(JacksonException.class, exception.getCause());
         }
     }
 
